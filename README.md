@@ -3,8 +3,12 @@
 [![build](https://github.com/zarif98/wiiplay-recomp/actions/workflows/build.yml/badge.svg)](https://github.com/zarif98/wiiplay-recomp/actions/workflows/build.yml)
 
 **Wii Play (USA, RHAE01) running natively on macOS**, statically recompiled from your own disc —
-no emulator. All nine games run, including **Tanks!**, with menus, Miis, audio, saves and
-keyboard/mouse controls.
+no emulator. All nine games run, including **Tanks!**, with menus, Miis, audio, saves,
+keyboard/mouse and Xbox/PlayStation controller support.
+
+> **Platforms:** played and tested on **macOS (Apple Silicon)**. Windows and Linux builds compile
+> in CI but nobody has played them yet — if you try one, please
+> [open an issue](https://github.com/zarif98/wiiplay-recomp/issues) either way.
 
 Built on [WiiCompiled](https://github.com/patchzyy/Wiicompiled), the static recompiler and runtime
 made for Mario Kart Wii, by way of the
@@ -15,6 +19,37 @@ Next goal: **4-player Tanks!** (the original supports at most two).
 
 > **No Nintendo code or data is included.** You need your own Wii Play disc image; the build
 > extracts and recompiles it locally. Nothing from the disc is ever committed.
+
+## Quick start (macOS)
+
+You build the game yourself from your own disc; nothing from Nintendo is downloaded or shipped.
+
+1. Install the [Xcode Command Line Tools](https://developer.apple.com/xcode/resources/)
+   (`xcode-select --install`) and [Homebrew](https://brew.sh).
+2. Get the code and put your **Wii Play (USA)** disc image (ISO, WBFS, RVZ…) in a `disc/` folder:
+   ```sh
+   git clone https://github.com/zarif98/wiiplay-recomp.git
+   cd wiiplay-recomp && mkdir disc   # copy your disc image into disc/
+   ```
+3. Install the build tools and extract the disc (a few minutes):
+   ```sh
+   ./setup-mac.sh
+   ```
+4. Build (the first build translates and compiles the whole game: roughly 15–30 minutes on
+   Apple Silicon; later builds take seconds to minutes):
+   ```sh
+   python3 scripts/build.py build
+   ```
+5. Add the Mii data from Dolphin — Wii Play needs it to start (see [Mii data](#mii-data), about
+   five minutes).
+6. Play:
+   ```sh
+   build/native/WiiCompiled
+   ```
+
+Something not working? Check `build/compile.log` (build) or run
+`build/native/WiiCompiled 2> run.log` and attach `run.log` to an
+[issue](https://github.com/zarif98/wiiplay-recomp/issues).
 
 ## Status
 
