@@ -106,6 +106,15 @@ public:
                                          DeferredReadCallback callback, void* user);
     static void ClearDeferredReads();
 
+    // WII PLAY: Hollywood GPIO output register (guest 0xCD0000C0). Wii Play's WPAD code
+    // toggles the sensor-bar power line with a raw read-modify-write, so the runtime
+    // models it as a plain latch (memory.cpp). The flat fault handler
+    // (guest_flat_memory.cpp) seeds the opened page from HollywoodGpioOut(), and
+    // Write32Slow mirrors every latch store into the flat backing via
+    // GuestFlat::MirrorGpioOutBacking once the page is open.
+    static constexpr uint32_t kHollywoodGpioOutAddress = 0xCD0000C0u;
+    static uint32_t HollywoodGpioOut() noexcept;
+
     // sizeBytes reports the storage actually allocated, which is not always the
     // configured size (aliased MEM1/MEM2 windows are clamped to what is behind
     // them). Used by the crash dump.

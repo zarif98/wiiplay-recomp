@@ -123,4 +123,11 @@ void LogFaultSummary() noexcept;
 // done that extraction - this function only ever works with the parsed pair.
 bool HandleAccessViolation(void* faultAddress, bool isWrite) noexcept;
 
+// WII PLAY: keeps the flat backing store's copy of the Hollywood GPIO output latch
+// (guest 0xCD0000C0, see Memory::kHollywoodGpioOutAddress) in sync once the fault
+// handler has opened the page containing it. No-op while the page is still closed:
+// until then MMIO reads trap in HandleAccessViolation and are seeded from the latch
+// instead of the backing store, so there is nothing to mirror.
+void MirrorGpioOutBacking(uint32_t value) noexcept;
+
 } // namespace GuestFlat

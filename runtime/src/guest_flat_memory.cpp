@@ -179,6 +179,25 @@ std::atomic<uint32_t> g_countXGuard{0};
 std::atomic<uint32_t> g_countUnmapped{0};
 std::atomic<uint32_t> g_countUnmappedRegions{0};
 
+// WII PLAY: set once HandleAccessViolation has opened the guest page containing the
+// Hollywood GPIO output latch (0xCD0000C0) for reading. While the page is closed, MMIO
+// reads trap and are seeded from the latch; once it is open, flat reads are served from
+// the backing store, so Write32Slow mirrors every latch store there (see
+// MirrorGpioOutBacking). Stored relaxed after a successful ProtectRange under
+// StateMutex(); a racing open of the same page is benign (identical protection and seed).
+std::atomic<bool> g_gpioPageOpen{false};
+
+// Stores `value` at the Hollywood GPIO address in the flat backing in guest
+// (big-endian) byte order: flat loads apply the byte swap on the way out, so the
+// backing must hold the register's bytes exactly as the guest sees them.
+void WriteGpioBackingBigEndian(uint32_t value) {
+    uint8_t* dst = g_base + Memory::kHollywoodGpioOutAddress;
+    dst[0] = static_cast<uint8_t>(value >> 24);
+    dst[1] = static_cast<uint8_t>((value >> 16) & 0xFF);
+    dst[2] = static_cast<uint8_t>((value >> 8) & 0xFF);
+    dst[3] = static_cast<uint8_t>(value);
+}
+
 // Full register dumps for the first few committed regions. The one-line record
 // below is emitted for every region regardless; the dump is what the historical
 // checked path produced for an unmapped access, and it stays useful only while
@@ -507,6 +526,11 @@ bool IsActive() {
     return g_initialized;
 }
 
+void MirrorGpioOutBacking(uint32_t value) noexcept {
+    if (!g_gpioPageOpen.load(std::memory_order_relaxed)) return;
+    WriteGpioBackingBigEndian(value);
+}
+
 void Initialize(const std::vector<RegionRequest>& regions) {
     std::lock_guard<std::mutex> lock(StateMutex());
 
@@ -788,6 +812,33 @@ bool HandleAccessViolation(void* faultAddress, bool isWrite) noexcept {
     //    answering zero would turn a missing device into a silent hang, so both are reported instead.
     if (IsMmio(guestAddress)) {
         g_countMmio.fetch_add(1, std::memory_order_relaxed);
+        // WII PLAY: the Hollywood GPIO output latch (0xCD0000C0). Wii Play's WPAD code
+        // toggles the sensor-bar power line with a raw read-modify-write, and the read
+        // traps because the MMIO window is PAGE_NOACCESS in the guest view. Model the
+        // register as a latch: seed the faulted word from the current value, then open
+        // the containing page so the re-executed load (and every later flat read of it)
+        // succeeds. Writes never trap - the write policy in memory_access.h routes every
+        // MMIO store through Write*Slow, which updates the latch and mirrors it into the
+        // backing. The access width is not recoverable from the fault record, so seeding
+        // all four bytes of the register covers 8/16/32-bit loads at the address.
+        if (!isWrite && guestAddress == Memory::kHollywoodGpioOutAddress) {
+            const uint32_t value = Memory::HollywoodGpioOut();
+            std::lock_guard<std::mutex> lock(StateMutex());
+            const uint64_t pageBase = static_cast<uint64_t>(guestAddress) & ~(kHostPageSize - 1u);
+            if (ProtectRange(g_base + pageBase, kHostPageSize, kProtReadWrite)) {
+                WriteGpioBackingBigEndian(value);
+                g_gpioPageOpen.store(true, std::memory_order_relaxed);
+                RT_LOG(RT_TAG_MEMORY)
+                    << "WARNING opened guest page 0x" << std::hex << std::uppercase << pageBase
+                    << " to emulate the Hollywood GPIO latch at 0x"
+                    << Memory::kHollywoodGpioOutAddress
+                    << "; other Hollywood registers on this page now read zero-filled "
+                       "backing instead of trapping."
+                    << std::dec << std::nouppercase << std::endl;
+                return true;
+            }
+            // ProtectRange failed: fall through to the fatal MMIO report below.
+        }
         if (IsGpuFifo(guestAddress)) {
             if (isWrite) {
                 ReportFatalGuestFault(

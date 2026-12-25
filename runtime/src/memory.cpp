@@ -651,8 +651,12 @@ namespace {
 // WII PLAY: Hollywood GPIO output (0xCD0000C0). Wii Play's WPAD code toggles the sensor-bar power
 // line with a raw read-modify-write; model it as a plain latch so the toggle round-trips.
 std::atomic<uint32_t> g_hollywoodGpioOut{0};
-constexpr uint32_t kHollywoodGpioOut = 0xCD0000C0u;
+constexpr uint32_t kHollywoodGpioOut = Memory::kHollywoodGpioOutAddress;
 } // namespace
+
+uint32_t Memory::HollywoodGpioOut() noexcept {
+    return g_hollywoodGpioOut.load(std::memory_order_relaxed);
+}
 
 uint32_t MemoryInline::Read32Slow(uint32_t addr) {
     if (IsMmioAddress(addr)) {
@@ -721,6 +725,11 @@ void MemoryInline::Write16Slow(uint32_t addr, uint16_t val) {
 void MemoryInline::Write32Slow(uint32_t addr, uint32_t val) {
     if (addr == kHollywoodGpioOut) {
         g_hollywoodGpioOut.store(val, std::memory_order_relaxed);
+        // WII PLAY: once the flat fault handler has opened the page containing the
+        // latch, flat reads are served from the backing store, so keep its copy in
+        // sync. No-op while the page is still closed - reads trap and are seeded
+        // from the latch instead.
+        GuestFlat::MirrorGpioOutBacking(val);
         return;
     }
     if (IsGpuFifoAddress(addr)) {
