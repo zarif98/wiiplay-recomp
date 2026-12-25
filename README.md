@@ -2,12 +2,12 @@
 
 [![build](https://github.com/zarif98/wiiplay-recomp/actions/workflows/build.yml/badge.svg)](https://github.com/zarif98/wiiplay-recomp/actions/workflows/build.yml)
 
-**Wii Play (USA, RHAE01) running natively on macOS**, statically recompiled from your own disc —
+**Wii Play (USA, RHAE01) running natively on macOS and Windows**, statically recompiled from your own disc —
 no emulator. All nine games run, including **Tanks!**, with menus, Miis, audio, saves,
 keyboard/mouse and Xbox/PlayStation controller support.
 
-> **Platforms:** played and tested on **macOS (Apple Silicon)**. Windows and Linux builds compile
-> in CI but nobody has played them yet — if you try one, please
+> **Platforms:** played and tested on **macOS (Apple Silicon)** and **Windows x64**. The Linux build
+> compiles in CI but nobody has played it yet — if you try it, please
 > [open an issue](https://github.com/zarif98/wiiplay-recomp/issues) either way.
 
 Built on [WiiCompiled](https://github.com/patchzyy/Wiicompiled), the static recompiler and runtime
@@ -60,7 +60,7 @@ Something not working? Check `build/compile.log` (build) or run
 | Audio | ✅ |
 | Graphics | ✅ mostly correct; occasional lighting oddities |
 | Controls | keyboard + mouse (pointer), Xbox/PlayStation gamepads, optional keyboard player 2; Tanks! has its own twin-stick scheme with matching on-screen button icons |
-| Platforms | macOS on Apple Silicon (played). Windows x64 and Linux compile in CI but are not play-tested yet |
+| Platforms | macOS on Apple Silicon and Windows x64 (played). Linux compiles in CI but is not play-tested yet |
 
 ## Requirements
 
