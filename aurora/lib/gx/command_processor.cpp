@@ -1,5 +1,7 @@
 #include <cstdio>
+#if !defined(_WIN32)
 #include <execinfo.h>
+#endif
 #include <set>
 #include <cstdio>
 #include <absl/container/flat_hash_set.h>
